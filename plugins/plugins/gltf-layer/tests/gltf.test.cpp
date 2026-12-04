@@ -207,7 +207,8 @@ TEST(GltfLayer, DescriptorParserAndLayout) {
     ASSERT_TRUE(registered && registered->layer_type_count == 1);
     const auto& layer = registered->layer_types[0];
     ASSERT_TRUE(std::string_view(layer.layer_type.data, layer.layer_type.size) == "gltf");
-    ASSERT_TRUE(layer.backend_mask == MLN_PLUGIN_BACKEND_METAL && layer.enable_near_clipped_matrix);
+    constexpr uint32_t backends = MLN_PLUGIN_BACKEND_OPENGL | MLN_PLUGIN_BACKEND_VULKAN | MLN_PLUGIN_BACKEND_METAL;
+    ASSERT_TRUE(layer.backend_mask == backends && layer.enable_near_clipped_matrix);
     ASSERT_TRUE(layer.create_resource && layer.destroy_resource);
 
     // `model-url` is the .glb file a feature is drawn as, a layout property. `model-occlusion` is a paint property
@@ -239,6 +240,10 @@ TEST(GltfLayer, DescriptorParserAndLayout) {
     // Every paint property is bound to the shader, and the binding offsets stay inside the uniform block.
     const auto& shader = layer.shaders[0];
     ASSERT_TRUE(shader.property_binding_count + 2 == layer.property_count);
+    // A source for each backend the layer type declares.
+    uint32_t sourceBackends = 0;
+    for (size_t i = 0; i < shader.source_count; ++i) sourceBackends |= shader.sources[i].backend;
+    ASSERT_TRUE(sourceBackends == backends);
     ASSERT_TRUE(shader.attribute_count <= MLN_PLUGIN_MAX_VERTEX_ATTRIBUTES);
     std::set<uint32_t> locations;
     for (size_t i = 0; i < shader.attribute_count; ++i) {
